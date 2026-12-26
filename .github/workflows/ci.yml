@@ -14,6 +14,14 @@ jobs:
         run: |
           sudo apt-get update
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y git ca-certificates python3 python3-venv python3-yara bubblewrap util-linux nmap tshark tcpdump libimage-exiftool-perl whatweb sslscan binwalk binutils coreutils file openssl libpango-1.0-0 libpangoft2-1.0-0
+          # Optional adapters are tested when the runner provides the package.
+          optional=()
+          for package in xxd bsdextrautils unzip 7zip poppler-utils libxml2-utils sleuthkit hashdeep xz-utils pdfid radare2; do
+            if apt-cache show "$package" >/dev/null 2>&1; then
+              optional+=("$package")
+            fi
+          done
+          if (( ${#optional[@]} )); then sudo DEBIAN_FRONTEND=noninteractive apt-get install -y "${optional[@]}"; fi
       - uses: actions/checkout@v4
         with:
           persist-credentials: false

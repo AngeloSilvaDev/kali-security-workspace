@@ -11,6 +11,7 @@ from typing import Literal
 from defusedxml import ElementTree
 from pydantic import BaseModel, Field
 
+from .extra_tools import SPECS as EXTRA_SPECS
 from .registry import REGISTRY, clamav_database_ready
 
 CATALOG = [
@@ -56,6 +57,7 @@ CATALOG = [
     ("lynis", "Lynis", "Defensive", "System hardening audit"),
     ("oscap", "OpenSCAP", "Defensive", "Security compliance"),
 ]
+CATALOG += [(x.id, x.id, x.group, x.description) for x in EXTRA_SPECS]
 SEARCH_PATH = "/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin"
 PACKAGE_NAMES = {
     "theHarvester": "theharvester",
@@ -76,6 +78,9 @@ PACKAGE_NAMES = {
     "oscap": "openscap-scanner",
     "openssl": "openssl",
 }
+
+
+PACKAGE_NAMES.update({x.id: x.package for x in EXTRA_SPECS})
 
 
 def inventory():
@@ -101,7 +106,12 @@ def inventory():
         versions = {}
 
     for binary, name, category, description in CATALOG:
-        path = shutil.which(binary, path=SEARCH_PATH)
+        path = shutil.which(
+            binary,
+            path="/usr/bin:/bin:/usr/sbin:/sbin"
+            if binary in {x.id for x in EXTRA_SPECS}
+            else SEARCH_PATH,
+        )
         if binary == "yara":
             spec = importlib.util.find_spec("yara")
             path = spec.origin if spec else None
@@ -111,6 +121,7 @@ def inventory():
                 "name": name,
                 "category": category,
                 "description": description,
+                "mode": REGISTRY[binary].mode if binary in REGISTRY else None,
                 "installed": bool(path),
                 "path": path,
                 "version": versions.get(PACKAGE_NAMES.get(binary, binary)),

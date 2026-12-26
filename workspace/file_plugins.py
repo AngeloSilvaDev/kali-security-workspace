@@ -9,6 +9,7 @@ from collections import Counter
 from pathlib import Path
 
 from .extensions import DIGEST_ADAPTERS
+from .extra_tools import EXTRA, command_extra, parse_extra
 from .plugins import SEARCH_PATH
 from .registry import CLAMAV_DB, FILE_TOOLS, clamav_database_ready
 
@@ -26,6 +27,8 @@ PCAP_MAGIC = {
 def file_command(tool, path):
     if tool not in FILE_TOOLS:
         raise ValueError("Unsupported offline tool")
+    if tool in EXTRA:
+        return command_extra(tool, path)
     if tool == "yara":
         if importlib.util.find_spec("yara") is None:
             raise ValueError("YARA Python library is not installed")
@@ -145,6 +148,8 @@ def file_command(tool, path):
 
 
 def parse_file_output(tool, raw):
+    if tool in EXTRA:
+        return parse_extra(tool, raw)
     text = raw.decode("utf-8", errors="replace")
     if tool == "yara":
         matches = json.loads(text)

@@ -41,6 +41,7 @@ from .request_limits import RequestLimits
 from .schedules import ScheduleRequest, Schedules
 from .settings import AISettings, Settings
 from .soc import SOC, CaseUpdate, TimelineNote
+from .tool_manager import package_inventory, resources
 from .web_plugins import WebRequest, parse_web_output, web_command
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -91,7 +92,7 @@ def create_app(db_path=None):
     app = FastAPI(
         lifespan=lifespan,
         title="Kali Security Workspace",
-        version="1.1.0",
+        version="1.2.0",
         docs_url=None,
         redoc_url=None,
         openapi_url=None,
@@ -196,6 +197,14 @@ def create_app(db_path=None):
     def tools():
         return inventory()
 
+    @app.get("/api/tool-packages")
+    def tool_packages():
+        return package_inventory()
+
+    @app.get("/api/resources")
+    def resource_status():
+        return resources(ROOT)
+
     @app.get("/api/targets")
     def targets():
         return sorted(map(str, assets.targets()))
@@ -274,7 +283,7 @@ def create_app(db_path=None):
 
     @app.get("/api/health")
     def health():
-        return {"status": "ok", "version": "1.1.0"}
+        return {"status": "ok", "version": "1.2.0"}
 
     @app.post("/api/preview")
     def preview(req: ScanRequest):
@@ -409,7 +418,7 @@ def create_app(db_path=None):
         jobs = store.get()
         if format == "json":
             return JSONResponse(
-                {"version": "1.1.0", "jobs": jobs, "correlation": correlate(jobs)},
+                {"version": "1.2.0", "jobs": jobs, "correlation": correlate(jobs)},
                 headers={
                     "Content-Disposition": 'attachment; filename="workspace-report.json"'
                 },

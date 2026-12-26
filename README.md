@@ -1,7 +1,7 @@
 # Kali Security Workspace
 
-Local-first defensive security tool workspace. Version 1.1.0.
-Twenty-one supported adapters (21 available on this Kali after ClamAV installation): Nmap, TShark, SHA-256, File, ExifTool, WhatWeb, SSLScan, Binwalk, Strings, Capinfos, Tcpdump, OpenSSL, Readelf, Objdump, NM, SHA-512, BLAKE2b Size, YARA and ClamAV. ClamAV requires its system executable and local signature definitions. Other discovered tools are catalog entries only.
+Local-first defensive security tool workspace. Version 1.2.0.
+The original 21 adapters include: Nmap, TShark, SHA-256, File, ExifTool, WhatWeb, SSLScan, Binwalk, Strings, Capinfos, Tcpdump, OpenSSL, Readelf, Objdump, NM, SHA-512, BLAKE2b Size, YARA and ClamAV. ClamAV requires its system executable and local signature definitions. Other discovered tools are catalog entries only.
 
 ## Start
 ```sh
@@ -123,3 +123,14 @@ Run dependency audit with `./scripts/audit_dependencies.sh`. See
 Analyze authorized files up to 8 MiB using static analysis in the offline Bubblewrap sandbox. Reports include SHA-256/384/512, entropy, string counts, defanged URL origins, IPv4 indicators, PE/ELF headers, ClamAV, YARA, metadata and applicable binary tools. JSON export and AI interpretation are available. No sample execution, archive extraction or real-time endpoint protection. A negative signature result is not proof of safety.
 
 Optional VirusTotal reputation requires `KSW_VIRUSTOTAL_API_KEY` in the server environment and explicit consent. Only the SHA-256 is sent, never the file. Reputation is transient. YARA uses bundled test and format rules.
+
+
+## Version 1.2.0 — Tool Manager and offline workflows
+
+44 explicitly registered adapters (21 existing, 23 new); availability depends on installed native executables. The additional adapters are MD5, SHA-1, SHA-224, cksum, wc, xxd, hexdump, od, ZIPInfo, 7-Zip, tar, gzip, bzip2, xz, pdfinfo, pdffonts, pdfimages, PDFiD, rabin2, img_stat, captype, xmllint and hashdeep. Some are distinct utilities from the same upstream package, not 44 independent security products. Legacy digests are identifiers, not secure integrity guarantees.
+
+Tool Manager inventories packages from locally available Kali tool metapackage dependencies, with installed status and versions; package entries are not executable integrations. Package inventory is cached until application restart. Resource status reports available RAM, disk, logical CPU count and load; refresh on demand. No automatic installation or privilege escalation is performed.
+
+File & PCAP analysis supports selecting up to four compatible installed adapters for an authorized file. Each executes independently in the existing offline sandbox; each result is retained in job history. The browser can export a combined JSON report; workflow grouping is client-side, not a persistent orchestration record. No sample execution, archive extraction to disk, or arbitrary commands. Hex previews can contain sensitive bytes; export only authorized evidence. XML validation is syntax-only; PDF and archive observations are not malware verdicts. Local tool recommendations filter for installed integrations.
+
+Optional native dependencies are not installed automatically. Tests skip unavailable binaries and exercise real installed adapters with synthetic files. The target of 100 validated integrations remains future work rather than counting catalog entries.

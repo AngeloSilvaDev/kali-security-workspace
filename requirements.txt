@@ -1,0 +1,11 @@
+fastapi>=0.109,<1
+uvicorn>=0.27,<1
+defusedxml>=0.7,<1
+
+httpx>=0.27,<1
+
+weasyprint>=60,<71
+
+yara-python>=4.5,<5
+
+cryptography>=50,<52

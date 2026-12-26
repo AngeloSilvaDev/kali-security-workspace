@@ -7,21 +7,27 @@ permissions:
   contents: read
 jobs:
   regression:
-    runs-on: ubuntu-latest
-    container:
-      image: kalilinux/kali-rolling
-      # Allow namespace creation for the real Bubblewrap tests inside the disposable runner.
-      options: --security-opt seccomp=unconfined --security-opt apparmor=unconfined
+    # A native hosted VM supports nested user/PID namespaces; Docker masks /proc.
+    runs-on: ubuntu-24.04
     steps:
       - name: Install native dependencies
         run: |
-          apt-get update
-          DEBIAN_FRONTEND=noninteractive apt-get install -y git ca-certificates python3 python3-venv python3-yara bubblewrap util-linux nmap tshark tcpdump libimage-exiftool-perl whatweb sslscan binwalk binutils coreutils file openssl libpango-1.0-0 libpangoft2-1.0-0
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y git ca-certificates python3 python3-venv python3-yara bubblewrap util-linux nmap tshark tcpdump libimage-exiftool-perl whatweb sslscan binwalk binutils coreutils file openssl libpango-1.0-0 libpangoft2-1.0-0
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Install Python dependencies
         run: |
           ./install.sh
           .venv/bin/python -m pip install pytest ruff
+      - name: Verify Bubblewrap on disposable hosted VM
+        run: |
+          if ! .venv/bin/python -c 'import subprocess; from workspace.sandbox import sandbox_command; subprocess.run(sandbox_command(["/usr/bin/true"], "hash"), check=True)'; then
+            # Ubuntu restricts unprivileged namespaces via AppArmor. Adjust only this ephemeral CI VM.
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+            .venv/bin/python -c 'import subprocess; from workspace.sandbox import sandbox_command; subprocess.run(sandbox_command(["/usr/bin/true"], "hash"), check=True)'
+          fi
       - name: Lint and regressions
         run: |
           .venv/bin/python -m ruff check workspace tests

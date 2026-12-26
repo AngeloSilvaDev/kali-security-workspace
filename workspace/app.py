@@ -32,6 +32,7 @@ from .investigations import (
     WorkflowRequest,
 )
 from .jobs import JobStore
+from .malware import ReputationRequest, malware_command, parse_malware, reputation
 from .pdf_report import export_incident_pdf, export_pdf
 from .plugins import ScanRequest, command, inventory
 from .registry import FILE_TOOLS, manifests
@@ -90,7 +91,7 @@ def create_app(db_path=None):
     app = FastAPI(
         lifespan=lifespan,
         title="Kali Security Workspace",
-        version="1.0.2",
+        version="1.1.0",
         docs_url=None,
         redoc_url=None,
         openapi_url=None,
@@ -273,7 +274,7 @@ def create_app(db_path=None):
 
     @app.get("/api/health")
     def health():
-        return {"status": "ok", "version": "1.0.2"}
+        return {"status": "ok", "version": "1.1.0"}
 
     @app.post("/api/preview")
     def preview(req: ScanRequest):
@@ -291,7 +292,7 @@ def create_app(db_path=None):
 
     @app.post("/api/file-jobs/{tool}", status_code=202)
     async def file_job(tool: str, request: Request):
-        if tool not in FILE_TOOLS:
+        if tool not in FILE_TOOLS and tool != "malware":
             raise HTTPException(400, "Unsupported offline tool")
         if request.headers.get("content-type") != "application/octet-stream":
             raise HTTPException(415, "Send a binary file")
@@ -313,13 +314,21 @@ def create_app(db_path=None):
                     f.write(chunk)
             if size == 0:
                 raise HTTPException(400, "File is empty")
-            argv = file_command(tool, path)
-            safe_argv = ["<uploaded-file>" if arg == str(path) else arg for arg in argv]
+            argv = (
+                malware_command(path) if tool == "malware" else file_command(tool, path)
+            )
+            safe_argv = (
+                ["static-analysis", "<uploaded-file>"]
+                if tool == "malware"
+                else ["<uploaded-file>" if arg == str(path) else arg for arg in argv]
+            )
             job_id = store.submit(
                 "Uploaded file",
                 tool,
                 argv,
-                partial(parse_file_output, tool),
+                parse_malware
+                if tool == "malware"
+                else partial(parse_file_output, tool),
                 temp.cleanup,
                 safe_argv,
                 (0, 1) if tool == "clamscan" else (0,),
@@ -333,6 +342,16 @@ def create_app(db_path=None):
             if not transferred:
                 temp.cleanup()
         return {"id": job_id}
+
+    @app.post("/api/malware/{id}/reputation")
+    def malware_reputation(id: str, req: ReputationRequest):
+        job = store.get(id)
+        if not job or job["profile"] != "malware" or job["status"] != "completed":
+            raise HTTPException(404, "Completed malware analysis not found")
+        try:
+            return reputation(job["result"]["hashes"]["sha256"], req.consent)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
 
     @app.post("/api/web-preview")
     def web_preview(req: WebRequest):
@@ -390,7 +409,7 @@ def create_app(db_path=None):
         jobs = store.get()
         if format == "json":
             return JSONResponse(
-                {"version": "1.0.2", "jobs": jobs, "correlation": correlate(jobs)},
+                {"version": "1.1.0", "jobs": jobs, "correlation": correlate(jobs)},
                 headers={
                     "Content-Disposition": 'attachment; filename="workspace-report.json"'
                 },

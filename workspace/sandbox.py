@@ -15,7 +15,7 @@ def sandbox_command(argv, profile, input_path=None):
         raise ValueError("Bubblewrap and prlimit required; tool execution is disabled")
     args = [
         prlimit,
-        "--cpu=30",
+        "--cpu=45" if profile == "malware" else "--cpu=30",
         "--fsize=2097152",
         "--as=2147483648",
         "--nofile=128",
@@ -73,14 +73,18 @@ def sandbox_command(argv, profile, input_path=None):
     ):
         if Path(path).exists():
             args += ["--ro-bind", path, path]
-    if profile == "clamscan":
+    if profile in {"clamscan", "malware"} and Path("/var/lib/clamav").is_dir():
         args += ["--ro-bind", "/var/lib/clamav", "/var/lib/clamav"]
     if input_path is not None:
         path = str(Path(input_path).resolve(strict=True))
         args += ["--ro-bind", path, path]
+    if profile == "malware":
+        source = str(ROOT / "workspace")
+        args += ["--ro-bind", source, source]
     if profile == "yara":
         worker = str(ROOT / "workspace/yara_worker.py")
         args += ["--ro-bind", worker, worker]
+    if profile in {"yara", "malware"}:
         prefix = Path(sys.prefix)
         if prefix != Path(sys.base_prefix) and prefix.is_dir():
             args += ["--ro-bind", str(prefix), str(prefix)]

@@ -204,7 +204,8 @@ class JobStore:
                         env=env,
                         start_new_session=True,
                     )
-                    deadline = time.monotonic() + 30
+                    duration = 60 if profile == "malware" else 30
+                    deadline = time.monotonic() + duration
                     next_scope_check = time.monotonic() + 0.5
                     try:
                         while proc.poll() is None:
@@ -214,7 +215,9 @@ class JobStore:
                                 self.verify_scope(target, profile)
                                 next_scope_check = time.monotonic() + 0.5
                             if time.monotonic() >= deadline:
-                                raise TimeoutError("Tool exceeded 30-second timeout")
+                                raise TimeoutError(
+                                    f"Tool exceeded {duration}-second timeout"
+                                )
                             if (
                                 os.fstat(stdout.fileno()).st_size > MAX_OUTPUT
                                 or os.fstat(stderr.fileno()).st_size > MAX_OUTPUT

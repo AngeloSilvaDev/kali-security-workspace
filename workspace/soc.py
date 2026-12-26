@@ -154,7 +154,7 @@ class SOC:
         since = (datetime.now(UTC) - timedelta(hours=24)).isoformat()
         with self.store.connect() as c:
             rows = c.execute(
-                "SELECT id,profile,status,result FROM jobs WHERE created>=? AND (status='failed' OR (status='completed' AND profile IN ('clamscan','sslscan')))",
+                "SELECT id,profile,status,result FROM jobs WHERE created>=? AND (status='failed' OR (status='completed' AND profile IN ('clamscan','malware','sslscan')))",
                 (since,),
             ).fetchall()
             for r in rows:
@@ -167,7 +167,8 @@ class SOC:
                         c,
                     )
                 elif (
-                    r["profile"] == "clamscan" and fields.get("Detection count", 0) > 0
+                    r["profile"] in {"clamscan", "malware"}
+                    and fields.get("Detection count", 0) > 0
                 ):
                     self.notify(
                         "job-" + r["id"],

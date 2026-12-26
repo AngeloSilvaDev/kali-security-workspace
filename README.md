@@ -1,6 +1,6 @@
 # Kali Security Workspace
 
-Local-first defensive security tool workspace. Version 1.0.2.
+Local-first defensive security tool workspace. Version 1.1.0.
 Twenty-one supported adapters (21 available on this Kali after ClamAV installation): Nmap, TShark, SHA-256, File, ExifTool, WhatWeb, SSLScan, Binwalk, Strings, Capinfos, Tcpdump, OpenSSL, Readelf, Objdump, NM, SHA-512, BLAKE2b Size, YARA and ClamAV. ClamAV requires its system executable and local signature definitions. Other discovered tools are catalog entries only.
 
 ## Start
@@ -117,3 +117,9 @@ snapshots are private and cleaned up but not guaranteed securely erased.
 
 Run dependency audit with `./scripts/audit_dependencies.sh`. See
 `docs/SECURITY_REVIEW.md` for findings and limitations.
+
+## Version 1.1.0 - Malware Analysis Center
+
+Analyze authorized files up to 8 MiB using static analysis in the offline Bubblewrap sandbox. Reports include SHA-256/384/512, entropy, string counts, defanged URL origins, IPv4 indicators, PE/ELF headers, ClamAV, YARA, metadata and applicable binary tools. JSON export and AI interpretation are available. No sample execution, archive extraction or real-time endpoint protection. A negative signature result is not proof of safety.
+
+Optional VirusTotal reputation requires `KSW_VIRUSTOTAL_API_KEY` in the server environment and explicit consent. Only the SHA-256 is sent, never the file. Reputation is transient. YARA uses bundled test and format rules.

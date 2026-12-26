@@ -103,3 +103,54 @@ def test_whatweb_cookie_compatibility(monkeypatch, version, expected):
         lambda *a, **kw: CompletedProcess(a, 0, f"{version}-1", ""),
     )
     assert whatweb_cookie_args("/usr/bin/whatweb") == expected
+
+
+def test_reputation_only_sends_hash(monkeypatch):
+    import httpx
+
+    from workspace.malware import reputation
+
+    seen = []
+    original = httpx.Client
+
+    def handler(request):
+        seen.append(request)
+        return httpx.Response(
+            200,
+            json={
+                "data": {
+                    "attributes": {
+                        "last_analysis_stats": {"malicious": 2, "harmless": 4}
+                    }
+                }
+            },
+        )
+
+    monkeypatch.setenv("KSW_VIRUSTOTAL_API_KEY", "fixture-only")
+    monkeypatch.setattr(
+        "workspace.malware.httpx.Client",
+        lambda **kwargs: original(transport=httpx.MockTransport(handler), **kwargs),
+    )
+    with pytest.raises(ValueError, match="consent"):
+        reputation("a" * 64, False)
+    assert not seen
+    result = reputation("a" * 64, True)
+    assert result["stats"]["malicious"] == 2
+    assert seen[0].method == "GET"
+    assert str(seen[0].url) == "https://www.virustotal.com/api/v3/files/" + "a" * 64
+    assert seen[0].content == b""
+
+
+def test_malware_pe_header_bounds():
+    import struct
+
+    from workspace.malware_worker import executable_header
+
+    data = bytearray(128)
+    data[:2] = b"MZ"
+    struct.pack_into("<I", data, 60, 0xFFFFFFFF)
+    assert executable_header(data)["format"].startswith("MZ")
+    struct.pack_into("<I", data, 60, 64)
+    data[64:68] = b"PE\0\0"
+    struct.pack_into("<HHIIIHH", data, 68, 0x8664, 3, 0, 0, 0, 0, 2)
+    assert executable_header(data)["sections"] == 3

@@ -1803,3 +1803,57 @@ def test_audit_chunked_body_limit(client):
         content=chunks,
     )
     assert r.status_code == 413
+
+
+def test_malware_center_composite(client):
+    import hashlib
+
+    sample = b"ordinary fixture https://example.invalid/private?token=secret 192.0.2.7"
+    r = upload(client, "malware", sample)
+    assert r["hashes"]["sha256"] == hashlib.sha256(sample).hexdigest()
+    assert r["indicators"]["url_origins_defanged"] == ["hxxps://example[.]invalid"]
+    assert r["indicators"]["ipv4"] == ["192.0.2.7"]
+    assert "token=secret" not in str(r)
+    assert r["fields"]["Risk classification"] in {
+        "no_signature_reported",
+        "inconclusive",
+    }
+    assert r["tools"]["file"]["status"] == "completed"
+    assert r["fields"]["Detection count"] == 0
+    assert r["executable"]["format"] == "Other or unknown"
+    assert "malware" in client.get("/").text
+
+
+def test_malware_center_eicar_and_soc(client):
+    import shutil
+
+    from workspace.registry import clamav_database_ready
+
+    if not shutil.which("clamscan") or not clamav_database_ready():
+        pytest.skip("ClamAV definitions unavailable")
+    marker = (
+        b"X5O!P%@AP[4" + b"\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*"
+    )
+    response = client.post(
+        "/api/file-jobs/malware", headers=FILE_HEADERS, content=marker
+    )
+    assert response.status_code == 202
+    job_id = response.json()["id"]
+    job = wait_job(client, job_id)
+    assert job["status"] == "completed", job
+    assert job["result"]["fields"]["Risk classification"] == "review_signature"
+    assert job["result"]["fields"]["Detection count"] == 1
+    assert job["result"]["fields"]["Rule matches"] >= 1
+    client.app.state.soc.check_jobs()
+    assert any(
+        n["id"] == "job-" + job_id and n["kind"] == "signature_review"
+        for n in client.get("/api/notifications").json()
+    )
+    assert (
+        client.post(
+            f"/api/malware/{job_id}/reputation",
+            headers=HEADERS,
+            json={"consent": False},
+        ).status_code
+        == 400
+    )

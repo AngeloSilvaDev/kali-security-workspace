@@ -100,6 +100,6 @@ def test_whatweb_cookie_compatibility(monkeypatch, version, expected):
 
     monkeypatch.setattr(
         "workspace.web_plugins.subprocess.run",
-        lambda *a, **kw: CompletedProcess(a, 0, f"WhatWeb version {version}", ""),
+        lambda *a, **kw: CompletedProcess(a, 0, f"{version}-1", ""),
     )
     assert whatweb_cookie_args("/usr/bin/whatweb") == expected

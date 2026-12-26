@@ -89,7 +89,7 @@ Case evidence and optional AI history are stored in the local SQLite file. Cases
 - Incident PDF: case scope, metadata, evidence summaries, digests and timeline; select a case in Security operations.
 - Trusted source-level adapter extension interface for digest tools; new SHA-384 adapter. Third-party runtime plugins and arbitrary commands are deliberately unsupported.
 - Status polling queries only IDs and status counts, not stored job results. Added no-store/referrer headers and cross-site API request rejection.
-- Installer: `./install.sh --check` validates local dependencies; `./install.sh` creates .venv and installs Python requirements. Start with `.venv/bin/python -m workspace`. Native tools are installed separately. CI workflow is provided for Kali Linux; it has not been executed on GitHub yet.
+- Installer: `./install.sh --check` validates local dependencies; `./install.sh` creates .venv and installs Python requirements. Start with `.venv/bin/python -m workspace`. Native tools are installed separately. Hosted CI runs native sandbox regression on Ubuntu and a strict dependency audit. The complete Kali regression is validated separately. See the Actions tab for current results.
 
 ## Version 1.0.1 — audit hardening
 See docs/SECURITY_REVIEW.md for scope and residual risks. Target scope is rechecked at worker start and every 0.5 seconds during network jobs. Request bodies, concurrency, evidence storage and provider response duration are bounded. Job list and case summary endpoints omit full evidence when requested. The database is protected against duplicate workspace instances.

@@ -23,16 +23,29 @@ class WebRequest(BaseModel):
 def whatweb_cookie_args(binary):
     """Cookie handling was added in WhatWeb 0.6.3; older releases lack the flag."""
     try:
+        # The system package metadata avoids slow Ruby/plugin startup on loaded CI hosts.
         version = subprocess.run(
-            [binary, "--version"],
+            ["/usr/bin/dpkg-query", "-W", "-f=${Version}", "whatweb"],
             capture_output=True,
             text=True,
-            timeout=3,
+            timeout=5,
             check=True,
-        ).stdout
-    except (OSError, subprocess.SubprocessError) as exc:
-        raise ValueError("Could not verify the installed WhatWeb version") from exc
-    match = re.search(r"WhatWeb version (\d+)\.(\d+)\.(\d+)", version)
+        ).stdout.strip()
+        match = re.match(r"^(?:[0-9]+:)?(\d+)\.(\d+)\.(\d+)", version)
+    except (OSError, subprocess.SubprocessError):
+        match = None
+    if not match:
+        try:
+            version = subprocess.run(
+                [binary, "--version"],
+                capture_output=True,
+                text=True,
+                timeout=10,
+                check=True,
+            ).stdout
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise ValueError("Could not verify the installed WhatWeb version") from exc
+        match = re.search(r"WhatWeb version (\d+)\.(\d+)\.(\d+)", version)
     if not match:
         raise ValueError("Unsupported WhatWeb version output")
     release = tuple(int(x) for x in match.groups())

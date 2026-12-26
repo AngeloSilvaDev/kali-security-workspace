@@ -87,3 +87,19 @@ def test_clamav_database_readiness(tmp_path, monkeypatch):
     assert "--scan-archive=no" in argv
     assert "--alert-exceeds-max=yes" in argv
     assert not any(arg.startswith("--remove") for arg in argv)
+
+
+@pytest.mark.parametrize(
+    ("version", "expected"),
+    [("0.5.5", []), ("0.6.3", ["--no-cookies"]), ("0.6.4", ["--no-cookies"])],
+)
+def test_whatweb_cookie_compatibility(monkeypatch, version, expected):
+    from subprocess import CompletedProcess
+
+    from workspace.web_plugins import whatweb_cookie_args
+
+    monkeypatch.setattr(
+        "workspace.web_plugins.subprocess.run",
+        lambda *a, **kw: CompletedProcess(a, 0, f"WhatWeb version {version}", ""),
+    )
+    assert whatweb_cookie_args("/usr/bin/whatweb") == expected

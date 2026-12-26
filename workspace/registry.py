@@ -5,12 +5,13 @@ from pathlib import Path
 from typing import Literal
 
 from .extra_tools import SPECS as EXTRA_SPECS
+from .host_tools import SPECS as HOST_SPECS
 
 
 @dataclass(frozen=True)
 class PluginSpec:
     id: str
-    mode: Literal["network", "file", "web"]
+    mode: Literal["network", "file", "web", "host"]
     profiles: tuple[str, ...]
     description: str
 
@@ -46,6 +47,7 @@ SPECS = (
     PluginSpec("sslscan", "web", ("sslscan",), "TLS protocol review"),
 )
 SPECS += tuple(PluginSpec(x.id, "file", (x.id,), x.description) for x in EXTRA_SPECS)
+SPECS += tuple(PluginSpec(x.id, "host", (x.id,), x.description) for x in HOST_SPECS)
 REGISTRY = {spec.id: spec for spec in SPECS}
 FILE_TOOLS = frozenset(spec.id for spec in SPECS if spec.mode == "file")
 WEB_TOOLS = frozenset(spec.id for spec in SPECS if spec.mode == "web")

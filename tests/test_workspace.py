@@ -26,11 +26,14 @@ def test_inventory(client):
     assert r.status_code == 200
     items = r.json()
     from workspace.extra_tools import EXTRA
+    from workspace.host_tools import HOST
 
-    assert len(items) == 41 + len(EXTRA)
+    assert len(items) == 41 + len(EXTRA) + len(HOST)
     from workspace.registry import clamav_database_ready
 
-    assert sum(x["integrated"] for x in items if x["id"] not in EXTRA) == 19 + sum(
+    assert sum(
+        x["integrated"] for x in items if x["id"] not in EXTRA and x["id"] not in HOST
+    ) == 19 + sum(
         x["installed"] and (x["id"] != "clamscan" or clamav_database_ready())
         for x in items
         if x["id"] in ("yara", "clamscan")
@@ -386,9 +389,10 @@ def test_sslscan(client, tmp_path):
 def test_plugin_registry(client):
     data = client.get("/api/plugins").json()
     from workspace.extra_tools import EXTRA
+    from workspace.host_tools import HOST
 
-    assert len(data) == 21 + len(EXTRA)
-    assert {x["mode"] for x in data} == {"network", "file", "web"}
+    assert len(data) == 21 + len(EXTRA) + len(HOST)
+    assert {x["mode"] for x in data} == {"network", "file", "web", "host"}
     assert {x["id"] for x in data} >= {
         x["id"] for x in client.get("/api/tools").json() if x["integrated"]
     }

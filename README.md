@@ -1,6 +1,6 @@
 # Kali Security Workspace
 
-Local-first defensive security tool workspace. Version 1.3.0.
+Local-first defensive security tool workspace. Version 1.4.0.
 The original 21 adapters include: Nmap, TShark, SHA-256, File, ExifTool, WhatWeb, SSLScan, Binwalk, Strings, Capinfos, Tcpdump, OpenSSL, Readelf, Objdump, NM, SHA-512, BLAKE2b Size, YARA and ClamAV. ClamAV requires its system executable and local signature definitions. Other discovered tools are catalog entries only.
 
 ## Start
@@ -140,3 +140,7 @@ Optional native dependencies are not installed automatically. Tests skip unavail
 The Lab assets page includes registration presets for Metasploitable 2 and 3. The VM must already be installed and running on a private isolated host-only/internal virtual network. Read its actual private IPv4 address from the guest console, register it with authorization, then choose the Metasploitable defensive lab inventory workflow under Investigations. It performs reachability and light TCP service identification, not exploitation. Results are preserved as case evidence. Existing assets are not changed automatically; no lab VM image is installed or bundled.
 
 The 13 additional adapters are mmls, fsstat, fls, istat, Exiv2, pdfdetach, mutool, pdf-parser, pdftotext, ar, zstd, ssh-keygen (public keys only), and hashid (single digest format candidates only). These run offline with fixed arguments, enforce existing file limits, and omit sensitive content from their structured output. This brings the registry to 57 executable adapters, subject to installed binaries; not 57 independent software products. Tool counts exclude catalog-only entries and the composite malware workflow. The 100-adapter target remains open.
+
+
+## Version 1.4.0 — local diagnostics and offline analysis
+Adds 33 fixed local host diagnostics (package, kernel, socket, systemd, hardware and resource observations) and 10 offline adapters: dpkg-deb, rpm, cpio, arj, pdfsig, identify (PNG), sqlite3 (schema counts), gpg (packet counts), ndisasm (bounded instruction count), blkid (image metadata). Local host diagnostics intentionally run outside the file sandbox to observe the local machine, as the ordinary workspace user, with fixed read-only arguments, no shell, sudo, arbitrary arguments or remote targets. Their structured observations omit raw logs and account identities. Offline upload analysis remains sandboxed. The inventory distinguishes operational adapters from catalog entries; some adapters are system administration utilities, not separate security products. The Lab assets Metasploitable presets remain available; verify the VM IP in its console before registering the authorized isolated target.

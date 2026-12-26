@@ -349,6 +349,99 @@ SPECS += (
         "hashid",
     ),
 )
+SPECS += (
+    ExtraTool(
+        "dpkg-deb",
+        "dpkg",
+        "Package forensics",
+        "Inspect Debian package identity without installing",
+        ("--field",),
+        "deb",
+        "deb",
+    ),
+    ExtraTool(
+        "rpm",
+        "rpm",
+        "Package forensics",
+        "Inspect RPM package identity without installing",
+        ("-qp", "--queryformat", "%{NAME}|%{VERSION}|%{RELEASE}|%{ARCH}"),
+        "rpm",
+        "rpm",
+    ),
+    ExtraTool(
+        "cpio",
+        "cpio",
+        "Archives",
+        "Count CPIO archive members without extraction",
+        ("-it", "--quiet", "-F"),
+        "cpio",
+        "entries",
+    ),
+    ExtraTool(
+        "arj",
+        "arj",
+        "Archives",
+        "Count ARJ archive members without extraction",
+        ("l",),
+        "arj",
+        "arj",
+    ),
+    ExtraTool(
+        "pdfsig",
+        "poppler-utils",
+        "Documents",
+        "PDF signature presence only, no trust verification",
+        ("-nocert",),
+        "pdf",
+        "pdfsig",
+        (0, 2),
+    ),
+    ExtraTool(
+        "identify",
+        "imagemagick",
+        "Metadata",
+        "PNG dimensions and format without rendering full pixels",
+        ("-ping", "-format", "%m %w %h"),
+        "png",
+        "identify",
+    ),
+    ExtraTool(
+        "sqlite3",
+        "sqlite3",
+        "Data forensics",
+        "Count SQLite schema object types; no record contents",
+        ("-readonly", "-safe"),
+        "db",
+        "sqlite",
+    ),
+    ExtraTool(
+        "gpg",
+        "gnupg",
+        "Cryptography",
+        "Count OpenPGP packet types; no decryption or key import",
+        ("--batch", "--no-options", "--homedir", "/tmp", "--list-packets"),
+        "pgp",
+        "gpg",
+    ),
+    ExtraTool(
+        "ndisasm",
+        "nasm",
+        "Binary",
+        "Count recognized x86 raw instructions; no execution or code listing",
+        ("-b", "32"),
+        "rawx86",
+        "ndisasm",
+    ),
+    ExtraTool(
+        "blkid",
+        "util-linux",
+        "Disk forensics",
+        "Probe filesystem format in uploaded image; no mounting",
+        ("-p", "-o", "export"),
+        "ext",
+        "blkid",
+    ),
+)
 EXTRA = {x.id: x for x in SPECS}
 
 
@@ -376,7 +469,15 @@ def command_extra(tool, path):
         path.stat().st_size > 130 or not re.fullmatch(rb"[0-9A-Fa-f]{16,128}\s*", head)
     ):
         raise ValueError("A single hexadecimal digest is required")
+    if tool == "identify" and not head.startswith(b"\x89PNG\r\n\x1a\n"):
+        raise ValueError("PNG input required")
+    if tool == "sqlite3" and not head.startswith(b"SQLite format 3\x00"):
+        raise ValueError("SQLite database required")
+    if tool == "ndisasm" and path.stat().st_size > 65536:
+        raise ValueError("Raw x86 preview limited to 64 KiB")
     argv = [binary, *spec.args, str(path)]
+    if tool == "sqlite3":
+        argv.append("SELECT type,count(*) FROM sqlite_schema GROUP BY type;")
     if tool == "istat":
         argv.append("2")
     if tool == "pdftotext":
@@ -597,6 +698,72 @@ def parse_extra(tool, raw):
                 "Candidates": ", ".join(names[:30]),
                 "Note": "Format guesses only; no password recovery.",
             }
+    elif p == "deb":
+        allowed = {"Package", "Version", "Architecture"}
+        fields = {
+            k.strip(): v.strip()[:100]
+            for line in lines
+            if ":" in line
+            for k, v in [line.split(":", 1)]
+            if k.strip() in allowed
+        }
+    elif p == "rpm":
+        a = text.strip().split("|")
+        if len(a) == 4 and all(re.fullmatch(r"[A-Za-z0-9._+~:-]{1,150}", x) for x in a):
+            fields = dict(
+                zip(("Package", "Version", "Release", "Architecture"), a, strict=True)
+            )
+    elif p == "arj":
+        m = re.search(r"(?m)^\s*(\d+) files?\s+\d+", text)
+        if m:
+            fields = {"Listed entries": int(m[1])}
+    elif p == "pdfsig":
+        if "does not contain any signatures" in text:
+            fields = {
+                "Signatures observed": 0,
+                "Note": "No certificate trust evaluation.",
+            }
+        elif count := sum(bool(re.match(r"\s*Signature #\d+", x)) for x in lines):
+            fields = {
+                "Signatures observed": count,
+                "Note": "Signature presence only, not authenticity or trust.",
+            }
+    elif p == "identify":
+        m = re.fullmatch(r"PNG (\d+) (\d+)", text.strip())
+        if m:
+            fields = {"Format": "PNG", "Width": int(m[1]), "Height": int(m[2])}
+    elif p == "sqlite":
+        allowed = {"table", "index", "view", "trigger"}
+        fields = {x: 0 for x in sorted(allowed)}
+        for line in lines:
+            a = line.split("|")
+            if len(a) == 2 and a[0] in allowed and a[1].isdigit():
+                fields[a[0]] = int(a[1])
+    elif p == "gpg":
+        tags = [m[1] for line in lines if (m := re.match(r"#.*\btag=(\d+)\b", line))]
+        if tags:
+            fields = {
+                "Packets": len(tags),
+                "Distinct packet tags": len(set(tags)),
+                "Note": "Packet metadata only; no authenticity assertion.",
+            }
+    elif p == "ndisasm":
+        count = sum(
+            bool(re.match(r"^[0-9A-Fa-f]{8}\s+[0-9A-Fa-f]+\s+", line)) for line in lines
+        )
+        fields = {
+            "Instruction lines": count,
+            "Note": "Raw bytes interpreted as 32-bit x86; not proof they are executable code.",
+        }
+    elif p == "blkid":
+        allowed = {"TYPE", "USAGE", "VERSION", "BLOCK_SIZE", "FSSIZE"}
+        fields = {
+            k: v.strip()[:100]
+            for line in lines
+            if "=" in line
+            for k, v in [line.split("=", 1)]
+            if k in allowed
+        }
     if not fields:
         raise ValueError("No structured observations")
     return {"kind": "file", "tool": tool, "fields": fields}

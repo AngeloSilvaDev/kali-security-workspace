@@ -183,6 +183,8 @@ def evidence(jobs):
                 for k in fields
                 if k in {"Apache", "nginx", "WordPress", "HTML5", "HTTPServer"}
             ]
+        elif result.get("kind") == "host":
+            row["fields"] = {k: v for k, v in result.get("fields", {}).items() if isinstance(v, (int, float, bool))}
         elif result.get("kind") == "file":
             fields = result.get("fields", {})
             allowed = {
@@ -348,6 +350,8 @@ def recommendations(goal):
             ),
             (("elf", "hardening", "binary", "binário"), ["rabin2", "readelf"]),
             (("xml",), ["xmllint"]),
+            (("host audit", "local system", "auditoria local", "hardening"), ["sysctl", "dpkg-query", "ss", "findmnt", "journalctl"]),
+            (("sqlite", "database", "banco de dados"), ["sqlite3"]),
         ]
     )
     normalized = goal.casefold()

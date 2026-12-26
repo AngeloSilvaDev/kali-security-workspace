@@ -12,6 +12,7 @@ from defusedxml import ElementTree
 from pydantic import BaseModel, Field
 
 from .extra_tools import SPECS as EXTRA_SPECS
+from .host_tools import SPECS as HOST_SPECS
 from .registry import REGISTRY, clamav_database_ready
 
 CATALOG = [
@@ -58,6 +59,7 @@ CATALOG = [
     ("oscap", "OpenSCAP", "Defensive", "Security compliance"),
 ]
 CATALOG += [(x.id, x.id, x.group, x.description) for x in EXTRA_SPECS]
+CATALOG += [(x.id, x.id, "Host audit", x.description) for x in HOST_SPECS]
 SEARCH_PATH = "/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin"
 PACKAGE_NAMES = {
     "theHarvester": "theharvester",
@@ -80,7 +82,7 @@ PACKAGE_NAMES = {
 }
 
 
-PACKAGE_NAMES.update({x.id: x.package for x in EXTRA_SPECS})
+PACKAGE_NAMES.update({x.id: x.package for x in (*EXTRA_SPECS, *HOST_SPECS)})
 
 
 def inventory():
@@ -109,7 +111,7 @@ def inventory():
         path = shutil.which(
             binary,
             path="/usr/bin:/bin:/usr/sbin:/sbin"
-            if binary in {x.id for x in EXTRA_SPECS}
+            if binary in {x.id for x in (*EXTRA_SPECS, *HOST_SPECS)}
             else SEARCH_PATH,
         )
         if binary == "yara":

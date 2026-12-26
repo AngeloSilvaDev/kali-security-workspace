@@ -256,7 +256,9 @@ class JobStore:
         ) as exc:
             error = (
                 str(exc)[:1000]
-                if cleanup is None
+                if cleanup is None and target != "Local Kali host"
+                else "Local diagnostic failed; verify tool availability and permissions"
+                if target == "Local Kali host"
                 else "Offline analysis failed; verify the file format and tool availability"
             )
         except Exception:  # noqa: BLE001 - worker boundary must finalize unexpected failures

@@ -4,6 +4,7 @@ import hashlib
 import io
 import lzma
 import shutil
+import sqlite3
 import struct
 import subprocess
 import tarfile
@@ -82,6 +83,10 @@ def sample(kind):
         return (Path(__file__).resolve().parents[1] / "static/favicon.png").read_bytes()
     if kind == "hash":
         return b"a" * 64 + b"\n"
+    if kind == "pgp":
+        return b"\xca\x03PGP"
+    if kind == "rawx86":
+        return b"\x90\x90\xc3"
     with tempfile.TemporaryDirectory() as d:
         path = Path(d) / "input"
         path.write_bytes(TEXT)
@@ -111,6 +116,60 @@ def sample(kind):
                 capture_output=True,
             )
             out = Path(str(out) + ".pub")
+        elif kind == "deb":
+            pkg = Path(d) / "pkg"
+            (pkg / "DEBIAN").mkdir(parents=True)
+            (pkg / "DEBIAN/control").write_text(
+                "Package: ksw-fixture\nVersion: 1.0\nArchitecture: all\nMaintainer: Fixture <fixture@example.invalid>\nDescription: Fixture package\n"
+            )
+            subprocess.run(
+                ["dpkg-deb", "--build", str(pkg), str(out)],
+                check=True,
+                capture_output=True,
+            )
+        elif kind == "rpm":
+            if not shutil.which("rpmbuild", path=PATH):
+                pytest.skip("RPM fixture builder unavailable")
+            spec = Path(d) / "fixture.spec"
+            spec.write_text(
+                "Name: ksw-fixture\nVersion: 1\nRelease: 1\nSummary: Synthetic fixture\nLicense: MIT\nBuildArch: noarch\n%description\nSynthetic fixture\n%install\nmkdir -p %{buildroot}/usr/share/ksw-fixture\necho fixture > %{buildroot}/usr/share/ksw-fixture/test.txt\n%files\n/usr/share/ksw-fixture/test.txt\n"
+            )
+            subprocess.run(
+                [
+                    "rpmbuild",
+                    "--define",
+                    f"_topdir {d}",
+                    "--define",
+                    "_build_id_links none",
+                    "-bb",
+                    str(spec),
+                ],
+                check=True,
+                capture_output=True,
+                timeout=30,
+            )
+            out = next(Path(d).rglob("*.rpm"))
+        elif kind == "cpio":
+            out.write_bytes(
+                subprocess.run(
+                    ["cpio", "-o", "-H", "newc"],
+                    input=b"input\n",
+                    cwd=d,
+                    check=True,
+                    capture_output=True,
+                ).stdout
+            )
+        elif kind == "arj":
+            out = Path(d) / "fixture.arj"
+            subprocess.run(
+                ["arj", "a", "-y", str(out), "input"],
+                cwd=d,
+                check=True,
+                capture_output=True,
+            )
+        elif kind == "db":
+            with sqlite3.connect(out) as db:
+                db.execute("CREATE TABLE fixture(value TEXT)")
         else:
             raise AssertionError(kind)
         return out.read_bytes()

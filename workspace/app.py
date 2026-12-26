@@ -24,6 +24,7 @@ from .backup import snapshot
 from .dashboard import CompareRequest, GuideRequest, compare, dashboard, guide
 from .extra_tools import EXTRA
 from .file_plugins import MAX_UPLOAD, file_command, parse_file_output
+from .host_tools import HOST, HostRequest, command_host, parse_host
 from .integrity import Integrity, WatchRequest
 from .investigations import (
     AttachRequest,
@@ -93,7 +94,7 @@ def create_app(db_path=None):
     app = FastAPI(
         lifespan=lifespan,
         title="Kali Security Workspace",
-        version="1.3.0",
+        version="1.4.0",
         docs_url=None,
         redoc_url=None,
         openapi_url=None,
@@ -202,6 +203,24 @@ def create_app(db_path=None):
     def tool_packages():
         return package_inventory()
 
+    @app.post("/api/host-jobs/{tool}", status_code=202)
+    def host_job(tool: str, req: HostRequest):
+        if not req.authorized:
+            raise HTTPException(400, "Confirm authorization for local host diagnostics")
+        try:
+            argv = command_host(tool)
+            return {
+                "id": store.submit(
+                    "Local Kali host",
+                    tool,
+                    argv,
+                    partial(parse_host, tool),
+                    success_codes=HOST[tool].codes,
+                )
+            }
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+
     @app.get("/api/resources")
     def resource_status():
         return resources(ROOT)
@@ -284,7 +303,7 @@ def create_app(db_path=None):
 
     @app.get("/api/health")
     def health():
-        return {"status": "ok", "version": "1.3.0"}
+        return {"status": "ok", "version": "1.4.0"}
 
     @app.post("/api/preview")
     def preview(req: ScanRequest):
@@ -312,7 +331,7 @@ def create_app(db_path=None):
         if length and (not length.isdecimal() or int(length) > MAX_UPLOAD):
             raise HTTPException(413, "Maximum file size is 8 MiB")
         temp = tempfile.TemporaryDirectory(prefix="ksw-upload-")
-        path = Path(temp.name) / "input"
+        path = Path(temp.name) / ("input.arj" if tool == "arj" else "input")
         size = 0
         transferred = False
         try:
@@ -423,7 +442,7 @@ def create_app(db_path=None):
         jobs = store.get()
         if format == "json":
             return JSONResponse(
-                {"version": "1.3.0", "jobs": jobs, "correlation": correlate(jobs)},
+                {"version": "1.4.0", "jobs": jobs, "correlation": correlate(jobs)},
                 headers={
                     "Content-Disposition": 'attachment; filename="workspace-report.json"'
                 },

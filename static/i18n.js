@@ -1,5 +1,7 @@
 /* Local shell/form localization; tool output and evidence remain unchanged. */
 const translationRows=`Language|Idioma|Idioma
+Metasploit Lab|Laboratório Metasploit|Laboratorio Metasploit
+Host audit|Auditoria local|Auditoría local
 Dashboard|Painel|Panel
 Security dashboard|Painel de segurança|Panel de seguridad
 Security operations|Operações de segurança|Operaciones de seguridad

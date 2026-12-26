@@ -11,7 +11,7 @@ from .host_tools import SPECS as HOST_SPECS
 @dataclass(frozen=True)
 class PluginSpec:
     id: str
-    mode: Literal["network", "file", "web", "host"]
+    mode: Literal["network", "file", "web", "host", "lab"]
     profiles: tuple[str, ...]
     description: str
 
@@ -48,6 +48,17 @@ SPECS = (
 )
 SPECS += tuple(PluginSpec(x.id, "file", (x.id,), x.description) for x in EXTRA_SPECS)
 SPECS += tuple(PluginSpec(x.id, "host", (x.id,), x.description) for x in HOST_SPECS)
+SPECS += (
+    PluginSpec(
+        "msfconsole",
+        "lab",
+        ("msfconsole",),
+        "Framework version and offline reference inventory",
+    ),
+    PluginSpec(
+        "msfvenom", "lab", ("msfvenom",), "Native format counts, no payload generation"
+    ),
+)
 REGISTRY = {spec.id: spec for spec in SPECS}
 FILE_TOOLS = frozenset(spec.id for spec in SPECS if spec.mode == "file")
 WEB_TOOLS = frozenset(spec.id for spec in SPECS if spec.mode == "web")

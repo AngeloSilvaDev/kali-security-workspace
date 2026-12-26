@@ -35,6 +35,15 @@ from .investigations import (
 )
 from .jobs import JobStore
 from .malware import ReputationRequest, malware_command, parse_malware, reputation
+from .metasploit_lab import (
+    LabRequest,
+    SampleRequest,
+    command_lab,
+    cve_reference,
+    lab_status,
+    parse_lab,
+    sample_bytes,
+)
 from .pdf_report import export_incident_pdf, export_pdf
 from .plugins import ScanRequest, command, inventory
 from .registry import FILE_TOOLS, manifests
@@ -94,7 +103,7 @@ def create_app(db_path=None):
     app = FastAPI(
         lifespan=lifespan,
         title="Kali Security Workspace",
-        version="1.4.0",
+        version="1.5.0",
         docs_url=None,
         redoc_url=None,
         openapi_url=None,
@@ -221,6 +230,40 @@ def create_app(db_path=None):
         except ValueError as e:
             raise HTTPException(400, str(e)) from e
 
+    @app.get("/api/metasploit-lab/status")
+    def metasploit_status():
+        return lab_status(assets.list(), store.get())
+
+    @app.get("/api/metasploit-lab/cve")
+    def metasploit_cve(cve: str):
+        try:
+            return cve_reference(cve)
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+
+    @app.post("/api/metasploit-lab/jobs/{tool}", status_code=202)
+    def metasploit_job(tool: str, req: LabRequest):
+        if not req.authorized:
+            raise HTTPException(400, "Confirm read-only laboratory diagnostic")
+        try:
+            return {
+                "id": store.submit(
+                    "Metasploit lab",
+                    tool,
+                    command_lab(tool),
+                    partial(parse_lab, tool),
+                    sandbox=True,
+                )
+            }
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+
+    @app.post("/api/metasploit-lab/sample")
+    def metasploit_sample(req: SampleRequest):
+        if not req.authorized:
+            raise HTTPException(400, "Confirm authorization to test detection")
+        return Response(sample_bytes(req.sample), media_type="application/octet-stream")
+
     @app.get("/api/resources")
     def resource_status():
         return resources(ROOT)
@@ -303,7 +346,7 @@ def create_app(db_path=None):
 
     @app.get("/api/health")
     def health():
-        return {"status": "ok", "version": "1.4.0"}
+        return {"status": "ok", "version": "1.5.0"}
 
     @app.post("/api/preview")
     def preview(req: ScanRequest):
@@ -442,7 +485,7 @@ def create_app(db_path=None):
         jobs = store.get()
         if format == "json":
             return JSONResponse(
-                {"version": "1.4.0", "jobs": jobs, "correlation": correlate(jobs)},
+                {"version": "1.5.0", "jobs": jobs, "correlation": correlate(jobs)},
                 headers={
                     "Content-Disposition": 'attachment; filename="workspace-report.json"'
                 },

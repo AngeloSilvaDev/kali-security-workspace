@@ -1,6 +1,6 @@
 # Kali Security Workspace
 
-Local-first defensive security tool workspace. Version 1.4.0.
+Local-first defensive security tool workspace. Version 1.5.0.
 The original 21 adapters include: Nmap, TShark, SHA-256, File, ExifTool, WhatWeb, SSLScan, Binwalk, Strings, Capinfos, Tcpdump, OpenSSL, Readelf, Objdump, NM, SHA-512, BLAKE2b Size, YARA and ClamAV. ClamAV requires its system executable and local signature definitions. Other discovered tools are catalog entries only.
 
 ## Start
@@ -144,3 +144,7 @@ The 13 additional adapters are mmls, fsstat, fls, istat, Exiv2, pdfdetach, mutoo
 
 ## Version 1.4.0 — local diagnostics and offline analysis
 Adds 33 fixed local host diagnostics (package, kernel, socket, systemd, hardware and resource observations) and 10 offline adapters: dpkg-deb, rpm, cpio, arj, pdfsig, identify (PNG), sqlite3 (schema counts), gpg (packet counts), ndisasm (bounded instruction count), blkid (image metadata). Local host diagnostics intentionally run outside the file sandbox to observe the local machine, as the ordinary workspace user, with fixed read-only arguments, no shell, sudo, arbitrary arguments or remote targets. Their structured observations omit raw logs and account identities. Offline upload analysis remains sandboxed. The inventory distinguishes operational adapters from catalog entries; some adapters are system administration utilities, not separate security products. The Lab assets Metasploitable presets remain available; verify the VM IP in its console before registering the authorized isolated target.
+
+
+## Version 1.5.0 — Metasploit Lab
+Adds two explicitly limited adapters, not counted among the 100 full integrations. Native msfconsole version and msfvenom format-summary queries execute in the offline sandbox, with fixed arguments. The local package metadata provides module-category counts and exact CVE reference counts, not target-specific exploit recommendations. The lab page shows registered Metasploitable assets, retained network observations, guest route summary (not proof of isolation), and links to official documentation. Clean and EICAR test fixtures may be submitted to the existing malware analysis pipeline without executing code. No payload generation, interactive consoles, arbitrary commands or exploit execution are exposed.

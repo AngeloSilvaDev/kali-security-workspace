@@ -28,7 +28,7 @@ def test_inventory(client):
     from workspace.extra_tools import EXTRA
     from workspace.host_tools import HOST
 
-    assert len(items) == 41 + len(EXTRA) + len(HOST)
+    assert len(items) == 43 + len(EXTRA) + len(HOST)
     from workspace.registry import clamav_database_ready
 
     assert sum(
@@ -391,8 +391,8 @@ def test_plugin_registry(client):
     from workspace.extra_tools import EXTRA
     from workspace.host_tools import HOST
 
-    assert len(data) == 21 + len(EXTRA) + len(HOST)
-    assert {x["mode"] for x in data} == {"network", "file", "web", "host"}
+    assert len(data) == 23 + len(EXTRA) + len(HOST)
+    assert {x["mode"] for x in data} == {"network", "file", "web", "host", "lab"}
     assert {x["id"] for x in data} >= {
         x["id"] for x in client.get("/api/tools").json() if x["integrated"]
     }

@@ -236,7 +236,11 @@ class JobStore:
                                     or f"Tool exited {proc.returncode}"
                                 )
                             stdout.seek(0)
-                            result = parser(stdout.read(MAX_OUTPUT))
+                            raw = stdout.read(MAX_OUTPUT)
+                            if profile == "msfconsole":
+                                stderr.seek(0)
+                                raw += stderr.read(MAX_OUTPUT)
+                            result = parser(raw)
                             if (
                                 not isinstance(result, dict)
                                 or len(json.dumps(result).encode()) > MAX_OUTPUT * 2
@@ -256,7 +260,8 @@ class JobStore:
         ) as exc:
             error = (
                 str(exc)[:1000]
-                if cleanup is None and target != "Local Kali host"
+                if cleanup is None
+                and target not in {"Local Kali host", "Metasploit lab"}
                 else "Local diagnostic failed; verify tool availability and permissions"
                 if target == "Local Kali host"
                 else "Offline analysis failed; verify the file format and tool availability"

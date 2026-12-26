@@ -58,6 +58,15 @@ CATALOG = [
     ("lynis", "Lynis", "Defensive", "System hardening audit"),
     ("oscap", "OpenSCAP", "Defensive", "Security compliance"),
 ]
+CATALOG += [
+    (
+        "msfconsole",
+        "Metasploit Framework",
+        "Lab",
+        "Read-only framework diagnostics and reference inventory",
+    ),
+    ("msfvenom", "MSFvenom", "Lab", "Native format summary only"),
+]
 CATALOG += [(x.id, x.id, x.group, x.description) for x in EXTRA_SPECS]
 CATALOG += [(x.id, x.id, "Host audit", x.description) for x in HOST_SPECS]
 SEARCH_PATH = "/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin"
@@ -79,6 +88,8 @@ PACKAGE_NAMES = {
     "yara": "python3-yara",
     "oscap": "openscap-scanner",
     "openssl": "openssl",
+    "msfconsole": "metasploit-framework",
+    "msfvenom": "metasploit-framework",
 }
 
 
@@ -127,7 +138,9 @@ def inventory():
                 "installed": bool(path),
                 "path": path,
                 "version": versions.get(PACKAGE_NAMES.get(binary, binary)),
-                "integrated": binary in REGISTRY
+                "limited": binary in {"msfconsole", "msfvenom"} and bool(path),
+                "integrated": binary not in {"msfconsole", "msfvenom"}
+                and binary in REGISTRY
                 and bool(path)
                 and (binary != "clamscan" or clamav_database_ready()),
             }

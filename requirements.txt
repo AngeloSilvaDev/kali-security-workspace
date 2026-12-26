@@ -9,3 +9,6 @@ weasyprint>=60,<71
 yara-python>=4.5,<5
 
 cryptography>=50,<52
+
+# Minimum version addressing prior Pillow advisories; the remaining CVE has no fix yet.
+Pillow>=13,<14

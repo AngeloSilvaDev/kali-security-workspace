@@ -2,12 +2,16 @@ name: Kali regression
 on:
   push:
   pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
   regression:
     runs-on: ubuntu-latest
-    container: kalilinux/kali-rolling
+    container:
+      image: kalilinux/kali-rolling
+      # Allow namespace creation for the real Bubblewrap tests inside the disposable runner.
+      options: --security-opt seccomp=unconfined --security-opt apparmor=unconfined
     steps:
       - name: Install native dependencies
         run: |
@@ -21,7 +25,7 @@ jobs:
       - name: Lint and regressions
         run: |
           .venv/bin/python -m ruff check workspace tests
-          .venv/bin/python -m pytest -q
+          .venv/bin/python -m pytest -q tests
 
   dependency-audit:
     runs-on: ubuntu-latest

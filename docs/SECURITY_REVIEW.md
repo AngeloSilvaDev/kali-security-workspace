@@ -27,3 +27,9 @@ ClamAV clean/EICAR upload and automatic SOC notifications. The CI dependency
 audit is deliberately strict and does not suppress open advisories. Hosted CI
 results are reported separately. Not suitable for public-facing or multi-user
 deployment; no claim of complete vulnerability elimination.
+
+Hosted CI first run: dependency audit confirmed Pillow 13.0.0 CVE-2026-137940
+with no listed fixed version. Pillow 12.3.0 was also affected and had additional
+advisories; it is not an acceptable downgrade. Keep the strict audit enabled.
+The initial regression collection accidentally included the optional load script;
+pytest discovery is now restricted to tests/. Benchmark execution requires psutil.

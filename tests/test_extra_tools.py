@@ -5,7 +5,9 @@ import io
 import lzma
 import shutil
 import struct
+import subprocess
 import tarfile
+import tempfile
 import time
 import zipfile
 from pathlib import Path
@@ -70,7 +72,48 @@ def sample(kind):
             + str(start).encode()
             + b"\n%%EOF\n"
         )
-    raise AssertionError(kind)
+    if kind == "mbr":
+        disk = bytearray(4096)
+        disk[450] = 0x83
+        struct.pack_into("<II", disk, 454, 1, 5)
+        disk[510:512] = b"\x55\xaa"
+        return bytes(disk)
+    if kind == "png":
+        return (Path(__file__).resolve().parents[1] / "static/favicon.png").read_bytes()
+    if kind == "hash":
+        return b"a" * 64 + b"\n"
+    with tempfile.TemporaryDirectory() as d:
+        path = Path(d) / "input"
+        path.write_bytes(TEXT)
+        out = Path(d) / "output"
+        if kind == "ext":
+            mkfs = shutil.which("mkfs.ext2", path=PATH)
+            if not mkfs:
+                pytest.skip("mkfs.ext2 fixture builder unavailable")
+            out.write_bytes(bytes(2 * 1024 * 1024))
+            subprocess.run(
+                [mkfs, "-q", "-F", str(out)], check=True, capture_output=True
+            )
+        elif kind == "ar":
+            subprocess.run(
+                ["ar", "rcs", str(out), str(path)], check=True, capture_output=True
+            )
+        elif kind == "zstd":
+            subprocess.run(
+                ["zstd", "-q", "-o", str(out), str(path)],
+                check=True,
+                capture_output=True,
+            )
+        elif kind == "ssh":
+            subprocess.run(
+                ["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(out)],
+                check=True,
+                capture_output=True,
+            )
+            out = Path(str(out) + ".pub")
+        else:
+            raise AssertionError(kind)
+        return out.read_bytes()
 
 
 @pytest.mark.parametrize("spec", SPECS, ids=lambda x: x.id)

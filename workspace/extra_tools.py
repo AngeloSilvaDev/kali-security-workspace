@@ -229,6 +229,126 @@ SPECS = (
         "hashdeep",
     ),
 )
+SPECS += (
+    ExtraTool(
+        "mmls",
+        "sleuthkit",
+        "Disk forensics",
+        "Partition table layout without mounting",
+        (),
+        "mbr",
+        "mmls",
+    ),
+    ExtraTool(
+        "fsstat",
+        "sleuthkit",
+        "Disk forensics",
+        "Read-only filesystem metadata",
+        (),
+        "ext",
+        "fsstat",
+    ),
+    ExtraTool(
+        "fls",
+        "sleuthkit",
+        "Disk forensics",
+        "Root directory entry counts; no contents extracted",
+        (),
+        "ext",
+        "fls",
+    ),
+    ExtraTool(
+        "istat",
+        "sleuthkit",
+        "Disk forensics",
+        "Ext filesystem root inode metadata",
+        (),
+        "ext",
+        "istat",
+    ),
+    ExtraTool(
+        "exiv2",
+        "exiv2",
+        "Metadata",
+        "Image MIME type, dimensions and file size",
+        ("-ps",),
+        "png",
+        "exiv2",
+        (0, 253),
+    ),
+    ExtraTool(
+        "pdfdetach",
+        "poppler-utils",
+        "Documents",
+        "Count PDF embedded files without extracting",
+        ("-list",),
+        "pdf",
+        "pdfdetach",
+    ),
+    ExtraTool(
+        "mutool",
+        "mupdf-tools",
+        "Documents",
+        "PDF page and structural metadata",
+        ("info",),
+        "pdf",
+        "mutool",
+    ),
+    ExtraTool(
+        "pdf-parser",
+        "pdf-parser",
+        "Documents",
+        "PDF object and stream counts; no object extraction",
+        ("-a",),
+        "pdf",
+        "pdfparser",
+    ),
+    ExtraTool(
+        "pdftotext",
+        "poppler-utils",
+        "Documents",
+        "Count extracted PDF text characters without retaining text",
+        ("-nopgbrk",),
+        "pdf",
+        "textcount",
+    ),
+    ExtraTool(
+        "ar",
+        "binutils",
+        "Archives",
+        "Count archive members without extraction",
+        ("t",),
+        "ar",
+        "entries",
+    ),
+    ExtraTool(
+        "zstd",
+        "zstd",
+        "Archives",
+        "Zstandard frame and checksum summary",
+        ("-l",),
+        "zstd",
+        "zstd",
+    ),
+    ExtraTool(
+        "ssh-keygen",
+        "openssh-client",
+        "Integrity",
+        "Public SSH key fingerprint; no private keys",
+        ("-lf",),
+        "ssh",
+        "sshkey",
+    ),
+    ExtraTool(
+        "hashid",
+        "hashid",
+        "Integrity",
+        "Possible formats of a single hexadecimal digest, not a cracking tool",
+        (),
+        "hash",
+        "hashid",
+    ),
+)
 EXTRA = {x.id: x for x in SPECS}
 
 
@@ -237,7 +357,31 @@ def command_extra(tool, path):
     binary = shutil.which(tool, path=PATH)
     if not binary:
         raise ValueError("Tool is not installed")
-    return [binary, *spec.args, str(Path(path))]
+    path = Path(path)
+    with path.open("rb") as stream:
+        head = stream.read(4096)
+    if spec.fixture == "pdf" and b"%PDF-" not in head[:1024]:
+        raise ValueError("PDF header required")
+    if tool == "istat" and head[1080:1082] != b"\x53\xef":
+        raise ValueError("Ext filesystem image required")
+    if tool == "ssh-keygen" and (
+        path.stat().st_size > 4096
+        or not re.fullmatch(
+            rb"(?:ssh-[a-z0-9-]+|ecdsa-sha2-[a-z0-9-]+) [A-Za-z0-9+/=]+(?: [^\r\n]*)?\r?\n?",
+            head,
+        )
+    ):
+        raise ValueError("A single OpenSSH public key is required")
+    if tool == "hashid" and (
+        path.stat().st_size > 130 or not re.fullmatch(rb"[0-9A-Fa-f]{16,128}\s*", head)
+    ):
+        raise ValueError("A single hexadecimal digest is required")
+    argv = [binary, *spec.args, str(path)]
+    if tool == "istat":
+        argv.append("2")
+    if tool == "pdftotext":
+        argv.append("-")
+    return argv
 
 
 def parse_extra(tool, raw):
@@ -367,6 +511,92 @@ def parse_extra(tool, raw):
         )
         if m:
             fields = {"Bytes": int(m[1]), "SHA-256": m[2]}
+    elif p == "mmls":
+        rows = [
+            line
+            for line in lines
+            if re.match(r"^\d+:\s+\d+:\d+\s+\d+\s+\d+\s+\d+", line)
+        ]
+        if not any(
+            "Partition Table" in line or "GUID Partition" in line for line in lines
+        ):
+            raise ValueError("Partition table not recognized")
+        fields = {
+            "Allocated partitions": len(rows),
+            "Note": "Partition table observations only; no volumes mounted.",
+        }
+    elif p in {"fsstat", "istat", "exiv2", "mutool", "pdfparser"}:
+        allowed = {
+            "fsstat": {
+                "File System Type",
+                "Block Size",
+                "Sector Size",
+                "Block Range",
+                "Inode Range",
+                "Free Inodes",
+                "Free Blocks",
+            },
+            "istat": {"inode", "size", "num of links", "mode"},
+            "exiv2": {"File size", "MIME type", "Image size"},
+            "mutool": {"Pages"},
+            "pdfparser": {"Comment", "XREF", "Trailer", "StartXref", "Indirect object"},
+        }[p]
+        fields = {
+            k.strip(): v.strip()[:100]
+            for line in lines
+            if ":" in line
+            for k, v in [line.split(":", 1)]
+            if k.strip() in allowed
+        }
+    elif p == "fls":
+        entries = [line for line in lines if re.match(r"^[a-zA-Z]/[a-zA-Z]\s", line)]
+        fields = {
+            "Root entries listed": len(entries),
+            "Note": "Names and contents omitted.",
+        }
+    elif p == "pdfdetach":
+        m = re.match(r"^(\d+) embedded files?", text.strip())
+        if m:
+            fields = {"Embedded files": int(m[1])}
+    elif p == "textcount":
+        fields = {
+            "Text characters": len(text.strip()),
+            "Words": len(text.split()),
+            "Note": "Extracted text is discarded after counting.",
+        }
+    elif p == "zstd":
+        m = next(
+            (
+                m
+                for line in lines
+                if (
+                    m := re.match(
+                        r"^\s*(\d+)\s+(\d+)\s+.*?\s+(XXH64|None|XXH32)\s+", line
+                    )
+                )
+            ),
+            None,
+        )
+        if m:
+            fields = {
+                "Frames": int(m[1]),
+                "Skippable frames": int(m[2]),
+                "Reported checksum": m[3],
+            }
+    elif p == "sshkey":
+        m = re.match(
+            r"^(\d+) (SHA256:[A-Za-z0-9+/=]+) .*\(([A-Z0-9-]+)\)\s*$", text.strip()
+        )
+        if m:
+            fields = {"Bits": int(m[1]), "Fingerprint": m[2], "Key type": m[3]}
+    elif p == "hashid":
+        names = [line[4:].strip()[:100] for line in lines if line.startswith("[+] ")]
+        if names:
+            fields = {
+                "Possible formats": len(names),
+                "Candidates": ", ".join(names[:30]),
+                "Note": "Format guesses only; no password recovery.",
+            }
     if not fields:
         raise ValueError("No structured observations")
     return {"kind": "file", "tool": tool, "fields": fields}

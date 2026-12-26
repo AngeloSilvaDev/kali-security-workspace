@@ -56,7 +56,7 @@ let templates=[],caseId='';
 function caseError(e){$('caseError').textContent=e.message}
 function options(node,items,valueFn,labelFn,selected){node.replaceChildren();for(const item of items){const opt=el('option',labelFn(item));opt.value=valueFn(item);node.append(opt)}if(selected&&[...node.options].some(o=>o.value===selected))node.value=selected}
 async function loadCases(){const all=await api('cases');options($('caseSelect'),all,x=>x.id,x=>x.name+' · '+x.evidence_count+' items',caseId);caseId=$('caseSelect').value;const jobs=(await api('jobs?summary=true')).filter(j=>j.status==='completed');options($('caseJob'),jobs,j=>j.id,j=>j.profile+' · '+j.target+' · '+j.id.slice(0,8));await refreshTemplates();await refreshTargets();await showCase()}
-function workflowProfile(){const t=templates.find(t=>t.id===$('workflowTemplate').value);$('workflowDescription').textContent=t?t.description+' Steps: '+t.steps.join(' → '):'';$('workflowPort').disabled=t?.id==='inventory';if(t?.id==='tls')$('workflowPort').value='443';else if(t?.id==='http')$('workflowPort').value='8080'}
+function workflowProfile(){const t=templates.find(t=>t.id===$('workflowTemplate').value);$('workflowDescription').textContent=t?t.description+' Steps: '+t.steps.join(' → '):'';$('workflowPort').disabled=['inventory','metasploitable'].includes(t?.id);if(t?.id==='tls')$('workflowPort').value='443';else if(t?.id==='http')$('workflowPort').value='8080'}
 $('workflowTemplate').onchange=workflowProfile;
 $('caseCreate').onclick=async()=>{try{$('caseError').textContent='';const d=await api('cases',{name:$('caseName').value,notes:$('caseNotes').value});caseId=d.id;$('caseName').value='';$('caseNotes').value='';await loadCases()}catch(e){caseError(e)}};
 $('caseSelect').onchange=()=>{caseId=$('caseSelect').value;showCase().catch(caseError)};
@@ -218,4 +218,14 @@ $('fileWorkflowRun').onclick=async()=>{
  await history();
  }finally{buttons.forEach(id=>$(id).disabled=false);$('fileWorkflowExport').disabled=false;}
 };
-$('fileWorkflowExport').onclick=()=>{const u=URL.createObjectURL(new Blob([JSON.stringify({version:'1.2.0',jobs:workflowResults},null,2)],{type:'application/json'}));const a=el('a','');a.href=u;a.download='file-workflow.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);};
+$('fileWorkflowExport').onclick=()=>{const u=URL.createObjectURL(new Blob([JSON.stringify({version:'1.3.0',jobs:workflowResults},null,2)],{type:'application/json'}));const a=el('a','');a.href=u;a.download='file-workflow.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);};
+
+function metasploitablePreset(version){
+ $('assetAddress').value='';$('assetName').value='Metasploitable '+version;$('assetNotes').value='Isolated intentionally vulnerable lab VM; verify the private IP in its console.';$('assetAuthorized').checked=false;$('assetAddress').focus();
+}
+$('metasploitablePreset').onclick=()=>metasploitablePreset(2);
+$('metasploitable3Preset').onclick=()=>metasploitablePreset(3);
+$('metasploitableWorkflow').onclick=async()=>{
+ try{page('cases');await loadCases();await refreshTemplates('metasploitable');$('workflowAuthorized').checked=false;}
+ catch(e){showError(e)}
+};

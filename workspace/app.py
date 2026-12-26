@@ -22,6 +22,7 @@ from .ai import AIRequest, ModelsRequest, analyze, config, list_models, recommen
 from .assets import AssetRequest, Assets, AssetState
 from .backup import snapshot
 from .dashboard import CompareRequest, GuideRequest, compare, dashboard, guide
+from .extra_tools import EXTRA
 from .file_plugins import MAX_UPLOAD, file_command, parse_file_output
 from .integrity import Integrity, WatchRequest
 from .investigations import (
@@ -92,7 +93,7 @@ def create_app(db_path=None):
     app = FastAPI(
         lifespan=lifespan,
         title="Kali Security Workspace",
-        version="1.2.0",
+        version="1.3.0",
         docs_url=None,
         redoc_url=None,
         openapi_url=None,
@@ -283,7 +284,7 @@ def create_app(db_path=None):
 
     @app.get("/api/health")
     def health():
-        return {"status": "ok", "version": "1.2.0"}
+        return {"status": "ok", "version": "1.3.0"}
 
     @app.post("/api/preview")
     def preview(req: ScanRequest):
@@ -340,7 +341,11 @@ def create_app(db_path=None):
                 else partial(parse_file_output, tool),
                 temp.cleanup,
                 safe_argv,
-                (0, 1) if tool == "clamscan" else (0,),
+                (0, 1)
+                if tool == "clamscan"
+                else EXTRA[tool].codes
+                if tool in EXTRA
+                else (0,),
                 sandbox=True,
                 input_path=path,
             )
@@ -418,7 +423,7 @@ def create_app(db_path=None):
         jobs = store.get()
         if format == "json":
             return JSONResponse(
-                {"version": "1.2.0", "jobs": jobs, "correlation": correlate(jobs)},
+                {"version": "1.3.0", "jobs": jobs, "correlation": correlate(jobs)},
                 headers={
                     "Content-Disposition": 'attachment; filename="workspace-report.json"'
                 },

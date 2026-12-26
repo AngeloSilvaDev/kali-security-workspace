@@ -339,10 +339,13 @@ def recommendations(goal):
         [
             (
                 ("pdf", "document", "documento"),
-                ["pdfid", "pdfinfo", "pdffonts", "pdfimages"],
+                ["pdfid", "pdfinfo", "pdfdetach", "mutool", "pdf-parser"],
             ),
             (("archive", "zip", "compactado"), ["zipinfo", "7z"]),
-            (("disk", "disco", "forense"), ["img_stat", "hashdeep"]),
+            (
+                ("disk", "disco", "forense"),
+                ["img_stat", "mmls", "fsstat", "fls", "istat", "hashdeep"],
+            ),
             (("elf", "hardening", "binary", "binário"), ["rabin2", "readelf"]),
             (("xml",), ["xmllint"]),
         ]

@@ -1,6 +1,6 @@
 # Kali Security Workspace
 
-Local-first defensive security tool workspace. Version 1.2.0.
+Local-first defensive security tool workspace. Version 1.3.0.
 The original 21 adapters include: Nmap, TShark, SHA-256, File, ExifTool, WhatWeb, SSLScan, Binwalk, Strings, Capinfos, Tcpdump, OpenSSL, Readelf, Objdump, NM, SHA-512, BLAKE2b Size, YARA and ClamAV. ClamAV requires its system executable and local signature definitions. Other discovered tools are catalog entries only.
 
 ## Start
@@ -134,3 +134,9 @@ Tool Manager inventories packages from locally available Kali tool metapackage d
 File & PCAP analysis supports selecting up to four compatible installed adapters for an authorized file. Each executes independently in the existing offline sandbox; each result is retained in job history. The browser can export a combined JSON report; workflow grouping is client-side, not a persistent orchestration record. No sample execution, archive extraction to disk, or arbitrary commands. Hex previews can contain sensitive bytes; export only authorized evidence. XML validation is syntax-only; PDF and archive observations are not malware verdicts. Local tool recommendations filter for installed integrations.
 
 Optional native dependencies are not installed automatically. Tests skip unavailable binaries and exercise real installed adapters with synthetic files. The target of 100 validated integrations remains future work rather than counting catalog entries.
+
+## Version 1.3.0 — Metasploitable lab and forensics expansion
+
+The Lab assets page includes registration presets for Metasploitable 2 and 3. The VM must already be installed and running on a private isolated host-only/internal virtual network. Read its actual private IPv4 address from the guest console, register it with authorization, then choose the Metasploitable defensive lab inventory workflow under Investigations. It performs reachability and light TCP service identification, not exploitation. Results are preserved as case evidence. Existing assets are not changed automatically; no lab VM image is installed or bundled.
+
+The 13 additional adapters are mmls, fsstat, fls, istat, Exiv2, pdfdetach, mutool, pdf-parser, pdftotext, ar, zstd, ssh-keygen (public keys only), and hashid (single digest format candidates only). These run offline with fixed arguments, enforce existing file limits, and omit sensitive content from their structured output. This brings the registry to 57 executable adapters, subject to installed binaries; not 57 independent software products. Tool counts exclude catalog-only entries and the composite malware workflow. The 100-adapter target remains open.

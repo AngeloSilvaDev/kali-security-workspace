@@ -15,7 +15,14 @@ from .jobs import ACTIVE
 from .plugins import ScanRequest, command, parse_nmap
 from .web_plugins import WebRequest, parse_web_output, web_command
 
+METASPLOITABLE_PORTS = "21,22,23,25,53,80,111,139,445,3306,5432,8080"
+
 TEMPLATES = {
+    "metasploitable": {
+        "name": "Metasploitable — defensive lab inventory",
+        "description": "Reachability and common TCP service inventory of an explicitly authorized private lab VM. No exploit tests; observations are not vulnerability confirmation.",
+        "steps": ["discovery", "services"],
+    },
     "inventory": {
         "name": "Service inventory",
         "description": "Quick TCP inventory followed by light service identification on the same selected ports.",
@@ -72,6 +79,8 @@ def compile_steps(req, allowed=None, template=None):
             ports = (
                 "22,80,443,2222,5432,8000,8080,8443"
                 if req.template == "inventory"
+                else METASPLOITABLE_PORTS
+                if req.template == "metasploitable"
                 else str(req.port)
             )
             scan = ScanRequest(

@@ -805,7 +805,7 @@ def test_workflow_scope(client):
         ).status_code
         == 400
     )
-    assert len(client.get("/api/workflow-templates").json()) == 3
+    assert len(client.get("/api/workflow-templates").json()) == 4
 
 
 def wait_workflow(client, id):
@@ -1861,3 +1861,41 @@ def test_malware_center_eicar_and_soc(client):
         ).status_code
         == 400
     )
+
+
+def test_metasploitable_lab_workflow(client):
+    from workspace.investigations import (
+        METASPLOITABLE_PORTS,
+        WorkflowRequest,
+        compile_steps,
+    )
+
+    template = next(
+        t
+        for t in client.get("/api/workflow-templates").json()
+        if t["id"] == "metasploitable"
+    )
+    assert template["steps"] == ["discovery", "services"]
+    with pytest.raises(ValueError):
+        compile_steps(
+            WorkflowRequest(
+                template="metasploitable", target="8.8.8.8", authorized=True
+            )
+        )
+    with pytest.raises(ValueError):
+        compile_steps(WorkflowRequest(template="metasploitable", authorized=False))
+    steps = compile_steps(WorkflowRequest(template="metasploitable", authorized=True))
+    assert steps[1][2][steps[1][2].index("-p") + 1] == METASPLOITABLE_PORTS
+    assert "-sV" in steps[1][2] and "--version-light" in steps[1][2]
+    case = client.post(
+        "/api/cases", headers=HEADERS, json={"name": "Metasploitable simulated lab"}
+    ).json()["id"]
+    r = client.post(
+        f"/api/cases/{case}/workflows",
+        headers=HEADERS,
+        json={"template": "metasploitable", "target": "127.0.0.1", "authorized": True},
+    )
+    assert r.status_code == 202, r.text
+    w = wait_workflow(client, r.json()["id"])
+    assert w["status"] == "completed", w
+    assert len(client.get("/api/cases/" + case).json()["evidence"]) == 2
